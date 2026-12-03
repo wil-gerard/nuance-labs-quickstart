@@ -26,7 +26,7 @@ To see a tool call, ask the persona to write something down, such as "Can you no
 When the **Tool** switch on the page is on, the session token gives the persona one tool, `show_note`, through a `responses` delegation: a backend on Nuance's side decides when to call it, the page runs it, and the result goes back so the persona can carry on.
 
 - **Define** the tool in `server/token.ts` (`SHOW_NOTE_TOOL`), with a JSON Schema for its arguments. Tools are fixed when the token is minted.
-- **Run** it in `src/main.ts`: `conversation.onToolCall` receives each call, `showNote` checks the arguments and shows the card, and `conversation.sendToolResult` answers. Every call needs an answer, so unknown tools get an error result.
+- **Run** it in the page: `conversation.onToolCall` in `src/main.ts` receives each call, `showNote` in `src/note.ts` checks the arguments and shows the card, and `conversation.sendToolResult` answers. Every call needs an answer, so unknown tools get an error result.
 
 To add your own tool, add it to `tools` in `server/token.ts` and handle its name in `onToolCall`. See [Delegation and tools](https://docs.nuancelabs.ai/delegation) for the full round trip, failed calls, and results the persona shouldn't reply to.
 
@@ -41,7 +41,8 @@ browser ──POST /api/nuance-token──▶ server/token.ts ──POST /sessio
 - **`server/token.ts`** exchanges your API key for a single-use `st_` session token. The key never reaches the browser. It also sets the persona, your instructions, and the `show_note` tool the persona can call.
 - **`server/usage.ts`** reads today's credits from Nuance's `GET /usage` with the same key, for the meter on the page.
 - **`vite.config.ts`** serves those handlers at `/api/nuance-token` and `/api/nuance-usage` while `npm run dev` runs.
-- **`src/main.ts`** creates the conversation, attaches the persona's video and audio and your camera self-view, asks the persona to speak first with `response.create`, runs the persona's tool calls, and logs events. It also shows today's credits, refreshed every 30 seconds during a call, and counts down the call's time left in the status badge.
+- **`src/main.ts`** creates the conversation, attaches the persona's video and audio and your camera self-view, asks the persona to speak first with `response.create`, runs the persona's tool calls, and counts down the call's time left in the status badge. Start here.
+- **`src/`** also holds the supporting pieces: `fetch-token.ts` gets a session token from the server, `note.ts` draws the `show_note` card, `credits.ts` runs the credits meter (refreshed every 30 seconds during a call), `errors.ts` turns API errors into plain messages, and `log.ts` writes the event log.
 
 ## Customize
 
