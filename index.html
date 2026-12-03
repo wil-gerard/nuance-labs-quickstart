@@ -9,6 +9,7 @@
       h1 { font-size: 1.5rem; }
       .side { margin-top: 0.5rem; }
       .field-label { display: block; margin: 0 0 0.35rem; font-size: 0.9rem; font-weight: 600; }
+      .field-label span { font-weight: 400; color: #666; }
       .field { margin-bottom: 1rem; }
 
       /* Wide screens: video on the left, setup and log on the right, all in one viewport. */
@@ -35,6 +36,12 @@
       #self-video[hidden] { display: none; }
 
       #persona { width: 100%; }
+      #instructions {
+        display: block; width: 100%; box-sizing: border-box; min-height: 6rem; resize: vertical;
+        font: inherit; font-size: 0.95rem; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #ccc;
+      }
+      #instructions:disabled { opacity: 0.5; }
+
       #status {
         position: absolute; left: 12px; top: 12px; padding: 0.25rem 0.6rem;
         border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 0.8rem;
@@ -94,6 +101,10 @@
           <option value="sonia">Sonia</option>
           <option value="mira">Mira</option>
         </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="instructions">Instructions <span>(blank uses the default personality)</span></label>
+        <textarea id="instructions" maxlength="4000" placeholder="You help visitors with questions about our product. Keep replies short and friendly."></textarea>
       </div>
       <span class="field-label" id="log-label">Events</span>
       <div id="log" role="log" aria-labelledby="log-label"></div>

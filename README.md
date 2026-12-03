@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Open the printed localhost URL, pick a persona, click **Start**, and allow the camera and microphone. Your camera shows in the corner of the persona's video. The persona greets you first; every lifecycle and `nuance_live` event shows in the log beside the video.
+Open the printed localhost URL, pick a persona, optionally write instructions for it, click **Start**, and allow the camera and microphone. Your camera shows in the corner of the persona's video. The persona greets you first; every lifecycle and `nuance_live` event shows in the log beside the video.
 
 ## How it works
 
@@ -25,7 +25,7 @@ browser ──POST /api/nuance-token──▶ server/token.ts ──POST /sessio
    └──────────── st_ session token ◀───────┘
 ```
 
-- **`server/token.ts`** exchanges your API key for a single-use `st_` session token. The key never reaches the browser. It also sets the persona and the system prompt.
+- **`server/token.ts`** exchanges your API key for a single-use `st_` session token. The key never reaches the browser. It also sets the persona and your instructions.
 - **`vite.config.ts`** serves that handler at `/api/nuance-token` while `npm run dev` runs.
 - **`src/main.ts`** creates the conversation, attaches the persona's video and audio and your camera self-view, asks the persona to speak first with `response.create`, and logs events.
 
@@ -34,7 +34,7 @@ browser ──POST /api/nuance-token──▶ server/token.ts ──POST /sessio
 | What | Where |
 | --- | --- |
 | Persona (`sam`, `sonia`, `mira`) | The dropdown on the page; the allowed list is `PERSONA_IDS` in `server/token.ts` |
-| System prompt | `SYSTEM_PROMPT` in `server/token.ts` |
+| System prompt | The **Instructions** box on the page; blank uses Nuance's default personality |
 | Opening line | `OPENING_INSTRUCTIONS` in `src/main.ts` |
 
 ## Deploy
@@ -71,6 +71,7 @@ Store `NUANCE_API_KEY` as a secret on your platform, never in client code.
 
 - **Don't expose the dev server.** The token route has no auth, so anyone who can reach it can start sessions billed to your key. Don't run `vite --host` on a shared network.
 - **Protect the route in production.** Put your own auth in front of `/api/nuance-token` so only signed-in users can mint tokens.
+- **Set the system prompt on your server in production.** The page sends its instructions to the token route so you can try prompts quickly. In your own app, build the prompt on your server instead, so visitors can't make the persona say anything they like on your key.
 - **Send a real `end_user_id`.** Nuance counts policy violations per end user. Replace `"local-dev"` in `server/token.ts` with your own stable, non-identifying user ID (never an email or name). See [Safety and acceptable use](https://docs.nuancelabs.ai/safety).
 
 ## Data and privacy

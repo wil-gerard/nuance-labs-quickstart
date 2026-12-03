@@ -6,12 +6,13 @@ const audio = document.querySelector<HTMLAudioElement>("#avatar-audio")!;
 const status = document.querySelector<HTMLSpanElement>("#status")!;
 const logEl = document.querySelector<HTMLDivElement>("#log")!;
 const personaSelect = document.querySelector<HTMLSelectElement>("#persona")!;
+const instructionsInput = document.querySelector<HTMLTextAreaElement>("#instructions")!;
 const callBtn = document.querySelector<HTMLButtonElement>("#call")!;
 const micBtn = document.querySelector<HTMLButtonElement>("#mic")!;
 const cameraBtn = document.querySelector<HTMLButtonElement>("#camera")!;
 const errorEl = document.querySelector<HTMLParagraphElement>("#error")!;
 
-// The persona goes to server/token.ts, which sets it and the system prompt in the token.
+// The persona and system prompt go to server/token.ts, which bakes them into the token.
 const OPENING_INSTRUCTIONS = "Greet the user and ask how you can help.";
 
 const MAX_LOG_ROWS = 300;
@@ -46,13 +47,14 @@ function log(tag: "lifecycle" | "nuance_live" | "error", event: Record<string, u
 }
 
 const conversation = createNuanceConversation({
-  // Called on each connect(), so the selected persona applies to the next call.
+  // Called on each connect(), so the page's settings apply to the next call.
   token: async () => {
     const res = await fetch("/api/nuance-token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         persona_id: personaSelect.value,
+        system_prompt: instructionsInput.value,
       }),
     });
     const text = await res.text();
@@ -111,6 +113,7 @@ function renderState() {
   callBtn.classList.toggle("hang-up", inCall);
   callBtn.disabled = false;
   personaSelect.disabled = inCall;
+  instructionsInput.disabled = inCall;
   if (!inCall) {
     micReady = cameraReady = false;
     selfVideo.hidden = true;
@@ -170,6 +173,7 @@ callBtn.addEventListener("click", () => {
   showError("");
   callBtn.disabled = true;
   personaSelect.disabled = true;
+  instructionsInput.disabled = true;
   // connect() must run from a user gesture so the browser allows audio.
   conversation.connect().catch((err: unknown) => {
     log("error", {

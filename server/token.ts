@@ -11,8 +11,9 @@ export interface TokenEnv {
 // The page picks one of these; anything else falls back to the first.
 const PERSONA_IDS = ["sam", "sonia", "mira"];
 
-const SYSTEM_PROMPT =
-  "You are a friendly assistant in a developer's API test app. Keep answers short.";
+// The page can send its own system prompt; blank uses Nuance's default personality.
+// Longer prompts are cut here; Nuance refuses ones over its own limit.
+const MAX_SYSTEM_PROMPT_CHARS = 4000;
 
 // Nuance counts policy violations per end user. In production, send your own
 // stable, non-identifying user ID (never an email or name).
@@ -30,11 +31,16 @@ export async function handleTokenRequest(req: Request, env: TokenEnv): Promise<R
 
   const body = (await req.json().catch(() => ({}))) as {
     persona_id?: unknown;
+    system_prompt?: unknown;
   };
   const personaId =
     typeof body.persona_id === "string" && PERSONA_IDS.includes(body.persona_id)
       ? body.persona_id
       : PERSONA_IDS[0];
+  const systemPrompt =
+    typeof body.system_prompt === "string"
+      ? body.system_prompt.trim().slice(0, MAX_SYSTEM_PROMPT_CHARS)
+      : "";
 
   let upstream: Response;
   try {
@@ -48,7 +54,7 @@ export async function handleTokenRequest(req: Request, env: TokenEnv): Promise<R
         end_user_id: END_USER_ID,
         personality: {
           persona_id: personaId,
-          system_prompt: SYSTEM_PROMPT,
+          ...(systemPrompt && { system_prompt: systemPrompt }),
         },
         interface: "nuance_live",
         // Nothing on the page answers a hand-off, so the persona shouldn't make one.
