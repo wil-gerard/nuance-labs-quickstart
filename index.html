@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nuance Labs Quickstart</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+      h1 { font-size: 1.5rem; }
+      .side { margin-top: 0.5rem; }
+      .field-label { display: block; margin: 0 0 0.35rem; font-size: 0.9rem; font-weight: 600; }
+      .field { margin-bottom: 1rem; }
+
+      /* Wide screens: video on the left, setup and log on the right, all in one viewport. */
+      @media (min-width: 960px) {
+        body {
+          box-sizing: border-box; height: 100vh; max-width: 1400px; margin: 0 auto; padding: 1rem 1.5rem;
+          display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+          grid-template-rows: auto minmax(0, 1fr); column-gap: 1.5rem;
+        }
+        h1 { grid-column: 1 / -1; margin: 0 0 0.75rem; }
+        /* Cap the width so a 16:9 video plus controls fits the window's height. */
+        .call { width: 100%; max-width: calc((100vh - 9.5rem) * 16 / 9); }
+        .side { margin-top: 0; display: flex; flex-direction: column; min-height: 0; }
+        .side #log { flex: 1; height: auto; min-height: 8rem; }
+      }
+
+      .stage { position: relative; }
+      #avatar-video { display: block; width: 100%; background: #111; border-radius: 8px; aspect-ratio: 16 / 9; }
+      #self-video {
+        position: absolute; right: 12px; bottom: 12px; width: 25%;
+        aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px;
+        border: 2px solid #fff; background: #222; transform: scaleX(-1);
+      }
+      #self-video[hidden] { display: none; }
+
+      #persona { width: 100%; }
+      #status {
+        position: absolute; left: 12px; top: 12px; padding: 0.25rem 0.6rem;
+        border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 0.8rem;
+      }
+      #status::before { content: "●"; margin-right: 0.4rem; color: #9ca3af; }
+      #status[data-state="queued"]::before, #status[data-state="connecting"]::before { color: #f59e0b; }
+      #status[data-state="connected"]::before { color: #22c55e; }
+      #status[data-state="failed"]::before { color: #ef4444; }
+
+      .controls { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0 0.25rem; }
+      button, select { font: inherit; font-size: 1rem; padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+      select {
+        appearance: none; padding-right: 2.25rem;
+        background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23555' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
+      }
+      button:disabled, select:disabled { opacity: 0.5; cursor: default; }
+      button[hidden] { display: none; }
+      button[aria-pressed="true"] { background: #fee2e2; border-color: #fca5a5; }
+      #call { margin-left: auto; min-width: 7rem; border: none; color: #fff; background: #2563eb; }
+      #call.hang-up { background: #dc2626; }
+      #error { min-height: 1.25rem; margin: 0; color: #dc2626; font-size: 0.9rem; }
+
+      #log { background: #f4f4f4; border-radius: 8px; height: 320px; overflow-y: auto; font: 12px ui-monospace, monospace; }
+      #log details { border-bottom: 1px solid #e2e2e2; }
+      #log summary { padding: 0.35rem 0.75rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #log summary:hover { background: #eaeaea; }
+      #log details:not([data-has-data]) summary { cursor: default; list-style: none; }
+      #log .time { color: #888; }
+      #log .tag { display: inline-block; min-width: 5.5em; font-weight: 600; }
+      #log .tag-lifecycle { color: #2563eb; }
+      #log .tag-nuance_live { color: #7c3aed; }
+      #log .tag-error { color: #dc2626; }
+      #log pre { margin: 0; padding: 0.5rem 0.75rem 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <h1>Nuance Labs Quickstart</h1>
+    <section class="call">
+      <div class="stage">
+        <video id="avatar-video" autoplay playsinline></video>
+        <video id="self-video" autoplay playsinline muted hidden></video>
+        <span id="status" data-state="idle" role="status">idle</span>
+      </div>
+      <audio id="avatar-audio" autoplay></audio>
+      <div class="controls">
+        <button id="mic" aria-pressed="false" hidden>Mute mic</button>
+        <button id="camera" aria-pressed="false" hidden>Turn off camera</button>
+        <button id="call">Start</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </section>
+    <section class="side">
+      <div class="field">
+        <label class="field-label" for="persona">Persona</label>
+        <select id="persona">
+          <option value="sam">Sam</option>
+          <option value="sonia">Sonia</option>
+          <option value="mira">Mira</option>
+        </select>
+      </div>
+      <span class="field-label" id="log-label">Events</span>
+      <div id="log" role="log" aria-labelledby="log-label"></div>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
