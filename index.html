@@ -35,7 +35,25 @@
       }
       #self-video[hidden] { display: none; }
 
+      #note {
+        position: absolute; right: 12px; top: 12px; width: 40%; max-height: calc(100% - 24px); overflow-y: auto;
+        box-sizing: border-box; padding: 0.75rem 2rem 0.75rem 0.9rem; border-radius: 8px;
+        background: #fffbeb; color: #111; box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+      }
+      #note[hidden] { display: none; }
+      #note h2 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+      #note h2:empty { display: none; }
+      #note p { margin: 0; font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #note-close {
+        position: absolute; right: 4px; top: 4px; padding: 0.1rem 0.45rem;
+        border: none; background: none; font-size: 1.1rem; line-height: 1; color: #555;
+      }
+
       #persona { width: 100%; }
+      .toggle { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
+      .toggle input { margin: 0.2rem 0 0; width: 1rem; height: 1rem; cursor: pointer; }
+      .toggle input:disabled, .toggle input:disabled + span { opacity: 0.5; cursor: default; }
+      .toggle span span { display: block; color: #666; }
       #instructions {
         display: block; width: 100%; box-sizing: border-box; min-height: 6rem; resize: vertical;
         font: inherit; font-size: 0.95rem; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #ccc;
@@ -73,6 +91,7 @@
       #log .tag { display: inline-block; min-width: 5.5em; font-weight: 600; }
       #log .tag-lifecycle { color: #2563eb; }
       #log .tag-nuance_live { color: #7c3aed; }
+      #log .tag-tool { color: #059669; }
       #log .tag-error { color: #dc2626; }
       #log pre { margin: 0; padding: 0.5rem 0.75rem 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
     </style>
@@ -84,6 +103,11 @@
         <video id="avatar-video" autoplay playsinline></video>
         <video id="self-video" autoplay playsinline muted hidden></video>
         <span id="status" data-state="idle" role="status">idle</span>
+        <aside id="note" aria-live="polite" hidden>
+          <button id="note-close" aria-label="Close note">×</button>
+          <h2 id="note-title"></h2>
+          <p id="note-text"></p>
+        </aside>
       </div>
       <audio id="avatar-audio" autoplay></audio>
       <div class="controls">
@@ -106,6 +130,10 @@
         <label class="field-label" for="instructions">Instructions <span>(blank uses the default personality)</span></label>
         <textarea id="instructions" maxlength="4000" placeholder="You help visitors with questions about our product. Keep replies short and friendly."></textarea>
       </div>
+      <label class="field toggle">
+        <input type="checkbox" id="tools" checked />
+        <span><strong>Tool</strong> <code>show_note</code><span>The persona shows a note card on the video.</span></span>
+      </label>
       <span class="field-label" id="log-label">Events</span>
       <div id="log" role="log" aria-labelledby="log-label"></div>
     </section>

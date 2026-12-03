@@ -1,4 +1,4 @@
-import { ApiError, createNuanceConversation } from "@nuancelabs/js-sdk";
+import { ApiError, createNuanceConversation, type ToolCall } from "@nuancelabs/js-sdk";
 
 const video = document.querySelector<HTMLVideoElement>("#avatar-video")!;
 const selfVideo = document.querySelector<HTMLVideoElement>("#self-video")!;
@@ -7,18 +7,24 @@ const status = document.querySelector<HTMLSpanElement>("#status")!;
 const logEl = document.querySelector<HTMLDivElement>("#log")!;
 const personaSelect = document.querySelector<HTMLSelectElement>("#persona")!;
 const instructionsInput = document.querySelector<HTMLTextAreaElement>("#instructions")!;
+const toolsToggle = document.querySelector<HTMLInputElement>("#tools")!;
 const callBtn = document.querySelector<HTMLButtonElement>("#call")!;
 const micBtn = document.querySelector<HTMLButtonElement>("#mic")!;
 const cameraBtn = document.querySelector<HTMLButtonElement>("#camera")!;
 const errorEl = document.querySelector<HTMLParagraphElement>("#error")!;
+const noteEl = document.querySelector<HTMLElement>("#note")!;
+const noteTitle = document.querySelector<HTMLHeadingElement>("#note-title")!;
+const noteText = document.querySelector<HTMLParagraphElement>("#note-text")!;
+const noteClose = document.querySelector<HTMLButtonElement>("#note-close")!;
 
-// The persona and system prompt go to server/token.ts, which bakes them into the token.
+// The persona, system prompt and tools setting go to server/token.ts, which bakes them into the token.
 const OPENING_INSTRUCTIONS = "Greet the user and ask how you can help.";
 
 const MAX_LOG_ROWS = 300;
+const MAX_NOTE_CHARS = 280;
 
 // One row per event, newest first. Click a row to see its full payload.
-function log(tag: "lifecycle" | "nuance_live" | "error", event: Record<string, unknown>) {
+function log(tag: "lifecycle" | "nuance_live" | "tool" | "error", event: Record<string, unknown>) {
   const { type = "event", ...rest } = event;
   const hasData = Object.keys(rest).length > 0;
 
@@ -55,6 +61,7 @@ const conversation = createNuanceConversation({
       body: JSON.stringify({
         persona_id: personaSelect.value,
         system_prompt: instructionsInput.value,
+        tools: toolsToggle.checked,
       }),
     });
     const text = await res.text();
@@ -70,7 +77,7 @@ const conversation = createNuanceConversation({
       throw new ApiError(res.status, typeof detail === "string" ? detail : text, body);
     }
     const { token, warnings } = body as { token: string; warnings?: string[] };
-    // Nuance lists anything to change in how you mint tokens.
+    // Nuance lists anything to change in how you mint tokens, such as a dropped tool.
     if (warnings?.length) log("error", { type: "token.warnings", warnings });
     return token;
   },
@@ -104,6 +111,24 @@ function describeError(err: unknown): string {
   return err.message;
 }
 
+function hideNote() {
+  noteEl.hidden = true;
+}
+
+// Runs the show_note tool defined in server/token.ts.
+function showNote(call: ToolCall): Record<string, unknown> {
+  const title = call.arguments?.title;
+  const text = call.arguments?.text;
+  // The persona fills in the arguments, so check them before use.
+  if (typeof text !== "string" || !text.trim()) {
+    return { error: { message: "text is required" } };
+  }
+  noteTitle.textContent = typeof title === "string" ? title : "";
+  noteText.textContent = text.slice(0, MAX_NOTE_CHARS);
+  noteEl.hidden = false;
+  return { shown: true };
+}
+
 function renderState() {
   const state = conversation.state;
   inCall = state === "queued" || state === "connecting" || state === "connected";
@@ -114,9 +139,11 @@ function renderState() {
   callBtn.disabled = false;
   personaSelect.disabled = inCall;
   instructionsInput.disabled = inCall;
+  toolsToggle.disabled = inCall;
   if (!inCall) {
     micReady = cameraReady = false;
     selfVideo.hidden = true;
+    hideNote();
   }
   micBtn.hidden = !(state === "connected" && micReady);
   cameraBtn.hidden = !(state === "connected" && cameraReady);
@@ -165,6 +192,18 @@ conversation.onChange((event) => {
 
 conversation.onInterfaceEvent((event) => log("nuance_live", event));
 
+// Every call needs a result, even for a tool the page doesn't know.
+conversation.onToolCall((call) => {
+  log("tool", { type: call.name, callId: call.callId, arguments: call.arguments });
+  const output =
+    call.name === "show_note" ? showNote(call) : { error: { message: `Unknown tool ${call.name}` } };
+  conversation.sendToolResult(call.callId, output).catch((err: unknown) => {
+    log("error", { type: "tool.result", callId: call.callId, error: String(err) });
+  });
+});
+
+noteClose.addEventListener("click", hideNote);
+
 callBtn.addEventListener("click", () => {
   if (inCall) {
     void conversation.disconnect();
@@ -174,6 +213,7 @@ callBtn.addEventListener("click", () => {
   callBtn.disabled = true;
   personaSelect.disabled = true;
   instructionsInput.disabled = true;
+  toolsToggle.disabled = true;
   // connect() must run from a user gesture so the browser allows audio.
   conversation.connect().catch((err: unknown) => {
     log("error", {

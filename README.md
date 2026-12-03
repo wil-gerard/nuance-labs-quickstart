@@ -15,7 +15,18 @@ npm install
 npm run dev
 ```
 
-Open the printed localhost URL, pick a persona, optionally write instructions for it, click **Start**, and allow the camera and microphone. Your camera shows in the corner of the persona's video. The persona greets you first; every lifecycle and `nuance_live` event shows in the log beside the video.
+Open the printed localhost URL, pick a persona, optionally write instructions for it, click **Start**, and allow the camera and microphone. Your camera shows in the corner of the persona's video. The persona greets you first; every lifecycle, `nuance_live` and tool event shows in the log beside the video.
+
+To see a tool call, ask the persona to write something down, such as "Can you note the three things we just discussed?" It calls `show_note`, and the note appears on the video.
+
+## Tool calling
+
+When the **Tool** switch on the page is on, the session token gives the persona one tool, `show_note`, through a `responses` delegation: a backend on Nuance's side decides when to call it, the page runs it, and the result goes back so the persona can carry on.
+
+- **Define** the tool in `server/token.ts` (`SHOW_NOTE_TOOL`), with a JSON Schema for its arguments. Tools are fixed when the token is minted.
+- **Run** it in `src/main.ts`: `conversation.onToolCall` receives each call, `showNote` checks the arguments and shows the card, and `conversation.sendToolResult` answers. Every call needs an answer, so unknown tools get an error result.
+
+To add your own tool, add it to `tools` in `server/token.ts` and handle its name in `onToolCall`. See [Delegation and tools](https://docs.nuancelabs.ai/delegation) for the full round trip, failed calls, and results the persona shouldn't reply to.
 
 ## How it works
 
@@ -25,9 +36,9 @@ browser ──POST /api/nuance-token──▶ server/token.ts ──POST /sessio
    └──────────── st_ session token ◀───────┘
 ```
 
-- **`server/token.ts`** exchanges your API key for a single-use `st_` session token. The key never reaches the browser. It also sets the persona and your instructions.
+- **`server/token.ts`** exchanges your API key for a single-use `st_` session token. The key never reaches the browser. It also sets the persona, your instructions, and the `show_note` tool the persona can call.
 - **`vite.config.ts`** serves that handler at `/api/nuance-token` while `npm run dev` runs.
-- **`src/main.ts`** creates the conversation, attaches the persona's video and audio and your camera self-view, asks the persona to speak first with `response.create`, and logs events.
+- **`src/main.ts`** creates the conversation, attaches the persona's video and audio and your camera self-view, asks the persona to speak first with `response.create`, runs the persona's tool calls, and logs events.
 
 ## Customize
 
@@ -35,6 +46,7 @@ browser ──POST /api/nuance-token──▶ server/token.ts ──POST /sessio
 | --- | --- |
 | Persona (`sam`, `sonia`, `mira`) | The dropdown on the page; the allowed list is `PERSONA_IDS` in `server/token.ts` |
 | System prompt | The **Instructions** box on the page; blank uses Nuance's default personality |
+| Tools | The **Tool** switch on the page; definitions in `SHOW_NOTE_TOOL` and `TOOL_DELEGATION` in `server/token.ts`, and `onToolCall` in `src/main.ts` |
 | Opening line | `OPENING_INSTRUCTIONS` in `src/main.ts` |
 
 ## Deploy

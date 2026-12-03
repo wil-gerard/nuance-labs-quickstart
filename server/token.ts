@@ -19,6 +19,38 @@ const MAX_SYSTEM_PROMPT_CHARS = 4000;
 // stable, non-identifying user ID (never an email or name).
 const END_USER_ID = "local-dev";
 
+// One tool the persona can call. The page runs it in src/main.ts.
+const SHOW_NOTE_TOOL = {
+  type: "function",
+  name: "show_note",
+  description:
+    "Shows a short note card beside the avatar on the user's screen. Use it when the user asks you to write something down, or to show a key point, a number or a short list they should keep.",
+  parameters: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "A few words; none when unsaid." },
+      text: { type: "string", description: "The note itself, up to 280 characters." },
+    },
+    required: ["text"],
+    additionalProperties: false,
+  },
+};
+
+// Tools run through a "responses" delegation: a backend on Nuance's side decides
+// when to call them, and the page answers each call.
+const TOOL_DELEGATION = {
+  type: "responses",
+  responses: {
+    model: "default",
+    instructions:
+      "Use show_note to show the note the user asked for, then say in one short sentence that it is on their screen.",
+    tools: [SHOW_NOTE_TOOL],
+  },
+};
+
+// With tools off, nothing on the page answers a hand-off, so the persona shouldn't make one.
+const NO_DELEGATION = { type: "none" };
+
 export async function handleTokenRequest(req: Request, env: TokenEnv): Promise<Response> {
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
@@ -32,6 +64,7 @@ export async function handleTokenRequest(req: Request, env: TokenEnv): Promise<R
   const body = (await req.json().catch(() => ({}))) as {
     persona_id?: unknown;
     system_prompt?: unknown;
+    tools?: unknown;
   };
   const personaId =
     typeof body.persona_id === "string" && PERSONA_IDS.includes(body.persona_id)
@@ -41,6 +74,7 @@ export async function handleTokenRequest(req: Request, env: TokenEnv): Promise<R
     typeof body.system_prompt === "string"
       ? body.system_prompt.trim().slice(0, MAX_SYSTEM_PROMPT_CHARS)
       : "";
+  const delegation = body.tools === false ? NO_DELEGATION : TOOL_DELEGATION;
 
   let upstream: Response;
   try {
@@ -57,8 +91,7 @@ export async function handleTokenRequest(req: Request, env: TokenEnv): Promise<R
           ...(systemPrompt && { system_prompt: systemPrompt }),
         },
         interface: "nuance_live",
-        // Nothing on the page answers a hand-off, so the persona shouldn't make one.
-        interface_setup: { delegation: { type: "none" } },
+        interface_setup: { delegation },
       }),
     });
   } catch (err) {
