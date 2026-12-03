@@ -16,12 +16,17 @@ const noteEl = document.querySelector<HTMLElement>("#note")!;
 const noteTitle = document.querySelector<HTMLHeadingElement>("#note-title")!;
 const noteText = document.querySelector<HTMLParagraphElement>("#note-text")!;
 const noteClose = document.querySelector<HTMLButtonElement>("#note-close")!;
+const creditsEl = document.querySelector<HTMLDivElement>("#credits")!;
+const creditsBar = document.querySelector<HTMLDivElement>("#credits-bar")!;
+const creditsText = document.querySelector<HTMLParagraphElement>("#credits-text")!;
 
 // The persona, system prompt and tools setting go to server/token.ts, which bakes them into the token.
 const OPENING_INSTRUCTIONS = "Greet the user and ask how you can help.";
 
 const MAX_LOG_ROWS = 300;
 const MAX_NOTE_CHARS = 280;
+// A running call spends credits, so the meter refreshes this often during one.
+const USAGE_REFRESH_MS = 30_000;
 
 // One row per event, newest first. Click a row to see its full payload.
 function log(tag: "lifecycle" | "nuance_live" | "tool" | "error", event: Record<string, unknown>) {
@@ -88,18 +93,26 @@ let inCall = false;
 // so they never flash "Unmute" / "Turn on" while the call is still joining.
 let micReady = false;
 let cameraReady = false;
+// Set from /api/nuance-usage; Start is disabled while nothing is left.
+let outOfCredits = false;
+// When the call's clock runs out, from the SDK's time-remaining event.
+let callEndsAt: number | null = null;
 
 function showError(message: string) {
   errorEl.textContent = message;
+}
+
+// Nuance's times are UTC, but some come without an offset; new Date() would read those as local.
+function formatUtc(iso: string): string {
+  const date = new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`);
+  return date.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
 // A plain sentence for the errors a first run is likely to hit; the raw error is in the log.
 function describeError(err: unknown): string {
   if (!(err instanceof ApiError)) return err instanceof Error ? err.message : String(err);
   if (err.code === "credits_spent") {
-    const renews = err.renewsAt
-      ? ` They renew ${new Date(err.renewsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}.`
-      : "";
+    const renews = err.renewsAt ? ` They renew ${formatUtc(err.renewsAt)}.` : "";
     return `Out of credits for today.${renews}`;
   }
   if (err.code === "concurrency_limit") {
@@ -129,14 +142,64 @@ function showNote(call: ToolCall): Record<string, unknown> {
   return { shown: true };
 }
 
+interface Usage {
+  limits: { daily_credits: number };
+  credits: { used: number; renews_at: string };
+  credit_balance: number;
+  available_credits: number;
+}
+
+// Shows today's credits. Credits don't stop a running call, so this is the warning
+// to watch: a call that runs past zero still finishes and is charged.
+async function refreshUsage() {
+  let usage: Usage;
+  try {
+    const res = await fetch("/api/nuance-usage");
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+    usage = (await res.json()) as Usage;
+  } catch (err) {
+    // The meter is informational: if it can't load, leave Start alone.
+    creditsText.textContent = "Couldn't load credits.";
+    creditsText.title = String(err);
+    return;
+  }
+
+  const { limits, credits, credit_balance, available_credits } = usage;
+  const daily = limits.daily_credits;
+  const left = Math.max(0, available_credits);
+  outOfCredits = left === 0;
+  const low = !outOfCredits && left <= Math.max(1, Math.ceil(daily * 0.2));
+  const renews = formatUtc(credits.renews_at);
+  const extra = credit_balance > 0 ? ` (incl. ${credit_balance} extra)` : "";
+
+  creditsEl.dataset.level = outOfCredits ? "out" : low ? "low" : "ok";
+  creditsBar.style.width = `${daily > 0 ? Math.min(100, (credits.used / daily) * 100) : 100}%`;
+  creditsText.textContent = outOfCredits
+    ? `None left: ${credits.used} of ${daily} used. Renews ${renews}.`
+    : `${left} left${extra} · ${credits.used} of ${daily} used · renews ${renews}`;
+  creditsText.title = "";
+  renderState();
+}
+
+function renderStatus() {
+  const state = conversation.state;
+  let text: string = state;
+  if (state === "connected" && callEndsAt !== null) {
+    const secs = Math.max(0, Math.round((callEndsAt - Date.now()) / 1000));
+    text += ` · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} left`;
+  }
+  status.textContent = text;
+  status.dataset.state = state;
+}
+
 function renderState() {
   const state = conversation.state;
   inCall = state === "queued" || state === "connecting" || state === "connected";
-  status.textContent = state;
-  status.dataset.state = state;
+  if (!inCall) callEndsAt = null;
+  renderStatus();
   callBtn.textContent = inCall ? "Hang up" : "Start";
   callBtn.classList.toggle("hang-up", inCall);
-  callBtn.disabled = false;
+  callBtn.disabled = !inCall && outOfCredits;
   personaSelect.disabled = inCall;
   instructionsInput.disabled = inCall;
   toolsToggle.disabled = inCall;
@@ -167,7 +230,17 @@ function renderMedia() {
 conversation.onChange((event) => {
   log("lifecycle", event);
 
-  if (event.type === "state-changed") renderState();
+  if (event.type === "state-changed") {
+    renderState();
+    // A call that ends has spent its credits; show the new total.
+    if (!inCall) void refreshUsage();
+  }
+
+  // Steps rather than ticks, so the countdown below counts from the latest.
+  if (event.type === "time-remaining") {
+    callEndsAt = Date.now() + event.secondsRemaining * 1000;
+    renderStatus();
+  }
 
   // user and avatar throw once the conversation has ended.
   const ended = conversation.state === "disconnected" || conversation.state === "failed";
@@ -203,6 +276,14 @@ conversation.onToolCall((call) => {
 });
 
 noteClose.addEventListener("click", hideNote);
+
+void refreshUsage();
+setInterval(() => {
+  if (inCall && callEndsAt !== null) renderStatus();
+}, 1000);
+setInterval(() => {
+  if (inCall) void refreshUsage();
+}, USAGE_REFRESH_MS);
 
 callBtn.addEventListener("click", () => {
   if (inCall) {

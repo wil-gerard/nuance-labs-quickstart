@@ -50,6 +50,13 @@
       }
 
       #persona { width: 100%; }
+      .meter { height: 6px; margin: 0.15rem 0 0.4rem; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+      #credits-bar { height: 100%; width: 0; background: #2563eb; transition: width 0.3s; }
+      #credits-text { margin: 0; font-size: 0.85rem; color: #555; }
+      #credits[data-level="low"] #credits-bar { background: #f59e0b; }
+      #credits[data-level="low"] #credits-text { color: #b45309; }
+      #credits[data-level="out"] #credits-bar { background: #dc2626; }
+      #credits[data-level="out"] #credits-text { color: #dc2626; }
       .toggle { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
       .toggle input { margin: 0.2rem 0 0; width: 1rem; height: 1rem; cursor: pointer; }
       .toggle input:disabled, .toggle input:disabled + span { opacity: 0.5; cursor: default; }
@@ -118,6 +125,11 @@
       <p id="error" role="alert"></p>
     </section>
     <section class="side">
+      <div class="field" id="credits">
+        <span class="field-label">Credits today</span>
+        <div class="meter" role="presentation"><div id="credits-bar"></div></div>
+        <p id="credits-text" aria-live="polite">Loading…</p>
+      </div>
       <div class="field">
         <label class="field-label" for="persona">Persona</label>
         <select id="persona">
