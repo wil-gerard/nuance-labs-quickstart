@@ -2,6 +2,8 @@
 
 A minimal Vite + TypeScript app that talks to a [Nuance Labs](https://docs.nuancelabs.ai) video persona using `@nuancelabs/js-sdk`.
 
+![The quickstart page: the persona's video on the left; credits, persona, instructions, tool switch and event log on the right](docs/screenshot.png)
+
 ## Prerequisites
 
 - Node 22.12 or later (`nvm use` picks up `.nvmrc`)
